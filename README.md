@@ -110,11 +110,13 @@ Files: [`SKILL.md`](skills/omx-delivery/SKILL.md), [`evals/`](skills/omx-deliver
 After a long session the change and the owner's picture of it can differ. `drift-check`
 quotes the owner's latest statement of intent, reads the real diff, and tells the change as
 numbered steps in the order things happen at run time, each with its `file:line`. Every step
-that adds, skips or changes something the intent did not ask for is bold. The pass is
-read-only and ends with one question per drift: keep, revert or change. In a pair the other
-session reviews the report before I see it.
+that adds, skips or changes something the intent did not ask for is bold. The report ends
+with one table: each deviation with its evidence, a recommendation, a decision class and a
+deadline. In a pair the other session reviews the report before I see it. Then the lead asks
+me about each deviation with `AskUserQuestion`, recommendation first, and carries out only
+the option I pick; until then the pass is read-only.
 
-![Intent, diff, narration, marked drift, list of questions](docs/diagrams/drift-check.svg)
+![Intent, diff, narration, marked drift, table of deviations and Q&A](docs/diagrams/drift-check.svg)
 
 A second mode checks every Claude Code session that is open on the machine, one report per
 morning. `open_sessions.py` reads the session registry (`~/.claude/sessions/*.json`; the `*.key`

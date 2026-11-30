@@ -28,8 +28,8 @@
 <text x="738" y="127" fill="#111111">adds, skips or does it</text>
 <text x="738" y="144" fill="#111111">differently</text>
 <rect x="730" y="186" width="214" height="84" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
-<text x="738" y="207" fill="#111111" font-weight="bold">List "Drift"</text>
-<text x="738" y="224" fill="#111111">one line per item and</text>
-<text x="738" y="241" fill="#111111">one question each:</text>
-<text x="738" y="258" fill="#111111">keep, revert or change</text>
+<text x="738" y="207" fill="#111111" font-weight="bold">Table, then Q&amp;A</text>
+<text x="738" y="224" fill="#111111">one row per deviation</text>
+<text x="738" y="241" fill="#111111">with a recommendation;</text>
+<text x="738" y="258" fill="#111111">owner picks each fix</text>
 </svg>
