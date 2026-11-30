@@ -122,8 +122,8 @@ A second mode checks every Claude Code session that is open on the machine, one 
 morning. `open_sessions.py` reads the session registry (`~/.claude/sessions/*.json`; the `*.key`
 files are never opened), `session_digest.py` turns each transcript into the owner's prompts, the
 agents, commits, written files and final answers, and `grep_transcript.py` finds a quote with
-its time. Each claim is then checked against git and the files. The report ends with questions
-to the owner, each with a decision class (A, B or C), a recommendation and a deadline. The
+its time. Each claim is then checked against git and the files. The report ends with the same
+table, one for all sessions with a session column, and then the same Q&A. The
 scripts use the standard library only; each has `--selftest`.
 
 Files: [`SKILL.md`](skills/drift-check/SKILL.md), [`scripts/`](skills/drift-check/scripts).
