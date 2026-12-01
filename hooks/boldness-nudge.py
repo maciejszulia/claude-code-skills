@@ -4,7 +4,7 @@
 Owner order of 2026-11-16 (skill boldness-brains): suggest how to move on the boldness-to-brains plane.
 Sources, read only:
   - job-application ledgers `portal-submissions.jsonl` in the cv-it repo: a card waits for the owner when it
-    has a `filled-awaiting-owner` row and no later `submitted` row (note rows such as `cv-updated` keep it open);
+    has a `filled-awaiting-owner` row and no later `submitted` or `dropped` row (note rows such as `cv-updated` keep it open);
   - `orders/orders.json` in the second-brain space: order components with status "czeka na ownera".
 Prints one context line, or nothing when both counts are 0 or a source cannot be read. Never blocks a session.
 Usage: boldness-nudge.py < event.json
@@ -27,7 +27,7 @@ def open_cards(ledgers):
         for line in path.read_text(encoding='utf-8').splitlines():
             if line.strip():
                 row = json.loads(line)
-                if row.get('state') in ('filled-awaiting-owner', 'submitted'):
+                if row.get('state') in ('filled-awaiting-owner', 'submitted', 'dropped'):
                     state[row.get('key')] = row['state']
     return sum(s == 'filled-awaiting-owner' for s in state.values())
 
