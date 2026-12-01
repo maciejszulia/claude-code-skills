@@ -32,7 +32,7 @@ def strings(value):
 
 text = "\n".join(strings(event.get("tool_input", {})))
 text = re.sub(r"[\042\047\\]", "", text)  # quotes and backslashes do not change the path the shell opens
-secret_path = re.search(r"(?:~|\$\{?HOME\}?|/home/[^/]+)?(?:^|[/\s=])\.secrets(?:/|\b)", text)
+secret_path = re.search(r"(?:~|\$\{?HOME\}?|/home/[^/]+)?(?:^|[/\s=])\.secrets(?:/|(?=[\s;&|)]|$))", text)
 # .env.example / .sample / .template / .dist to szablony bez sekretow — przepuszczamy.
 # 2026-09-01 (Z-2026.08.30-10): usunięta gałąź ogólna `cokolwiek.env` — każda nazwa kończąca
 # się na .env (np. w komunikacie commita albo wzorcu seda) blokowała całą komendę. Zostaje

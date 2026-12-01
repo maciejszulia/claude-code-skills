@@ -55,6 +55,7 @@ BLOCK = [
 
 ALLOW = [  # every case goes to both hooks
     ("Bash", {"command": "grep -n foo file"}),
+    ("Bash", {"command": "gh api repos/o/r/actions/secrets --jq '.secrets[].name'"}),
     ("Bash", {"command": "echo hello"}),
     ("Bash", {"command": "git push origin main"}),
     ("Bash", {"command": "git status"}),
