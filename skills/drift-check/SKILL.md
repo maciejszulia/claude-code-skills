@@ -17,7 +17,7 @@ Rules: Polish wording (owner, 2026-11-24): write „odchylenie” / „odchyleni
 
 ## Tabela odchyleń i Q&A
 
-Owner 2026-11-30, 22:01: „jak robie driftcheck to chcialbym miec zawsze tabele z odchyleniami i rekomendacjami a potem qa jak to rozwiazac, zmien”. Sekcja obowiązuje w każdym trybie skillu. Q&A oznacza pytania do ownera narzędziem `AskUserQuestion`: 1 pytanie na 1 odchylenie.
+Owner 2026-11-30, 22:01: „jak robie driftcheck to chcialbym miec zawsze tabele z odchyleniami i rekomendacjami a potem qa jak to rozwiazac, zmien”. Sekcja obowiązuje w każdym trybie skillu. Q&A oznacza pytania do ownera narzędziem `AskUserQuestion`: 1 pytanie na 1 odchylenie. Owner 2026-12-01, 13:11: „masz qa zmodyfikowac aby dawalo tyle pytan ile jest numerow”. Q&A MUSI mieć tyle pytań, ile wierszy z numerem ma tabela.
 
 Wykonaj każdy krok w tej kolejności:
 
@@ -28,11 +28,12 @@ Wykonaj każdy krok w tej kolejności:
    - Klasa to A, B albo C. Termin to data i godzina z `date`.
    - W trybie „otwarte sesje” 1 tabela obejmuje każdą sesję. Kolumna Sesja stoi po kolumnie Nr.
    - Jeżeli agent nie znalazł odchyleń, to tabela ma 1 wiersz ze zdaniem „Odchyleń nie znalazłem” oraz z intencją i diffem, które agent porównał. Wtedy pomiń kroki 2 i 3.
-2. **Q&A.** Po pokazaniu raportu ownerowi zapytaj ownera o każde odchylenie z tabeli.
-   - Nagłówek pytania to Nr. Pytanie powtarza odchylenie w 1 zdaniu i podaje klasę oraz termin. Jeżeli okno pytania zasłania raport, to owner widzi tylko pytanie.
+2. **Q&A.** Po pokazaniu raportu ownerowi zapytaj ownera o każde odchylenie z tabeli. Liczba pytań MUSI być równa liczbie wierszy tabeli: 12 wierszy to 12 pytań.
+   - Nagłówek pytania to Nr. Tekst pytania ma na początku Nr, numer pytania i liczbę pytań, np. „O5 (pytanie 5 z 12)”. Pytanie powtarza odchylenie w 1 zdaniu i podaje klasę oraz termin. Jeżeli okno pytania zasłania raport, to owner widzi tylko pytanie.
    - Pierwsza opcja to rekomendacja z dopiskiem „(rekomendacja)”. Dodaj od 1 do 3 włącznie innych opcji z listy: zostaw, cofnij, zmień inaczej, później.
    - Opis opcji podaje działanie, które agent wykona po wyborze opcji, oraz koszt.
-   - 1 wywołanie narzędzia zawiera co najwyżej 4 pytania. Kolejne odchylenia zadaj w kolejnym wywołaniu.
+   - 1 wywołanie narzędzia zawiera co najwyżej 4 pytania. Gdy owner odpowie na wywołanie, zadaj co najwyżej 4 następne pytania w następnym wywołaniu. Agentowi NIE WOLNO połączyć 2 odchyleń w 1 pytaniu.
+   - Przed krokiem 3 policz zadane pytania. Jeżeli liczba zadanych pytań jest mniejsza niż liczba wierszy tabeli, to zadaj brakujące pytania. Agent zaczyna krok 3 po odpowiedzi ownera na końcowe pytanie.
    - W klasie C wybór opcji jest jawnym „tak” ownera tylko dla działania z opisu opcji.
 3. **Rozwiązanie.** Wykonaj działanie z opisu opcji, którą wybrał owner.
    - Zapisz w work_state jako pozycję `todo` każde odchylenie z odpowiedzią „później” albo bez odpowiedzi. Pola: `task`, `class`, `recommendation`, `deadline`. Po terminie obowiązuje reguła 3 klas decyzji z `~/.claude/CLAUDE.md`.
