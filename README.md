@@ -245,13 +245,28 @@ neurophify weight for Sonnet, and the pages changed within a day for Haiku. `--a
 digest with one tool-less `claude -p` call each, commits the listed files and pushes. The runit `run` file next to
 it starts the job at 03:00 and is meant to be reviewed before installing.
 
+## Clickable file links
+
+[`tools/open-link`](tools/open-link), standard library only, opens the link under the cursor in the program that
+fits it: an http(s) address and a page of the SilverBullet space in Chromium (at the page and the line), a text
+file in `nvim` in a new terminal window (at the line), any other file through `xdg-open`. The `st` terminal calls
+it on Ctrl+click with the word under the pointer (`openlink()` in [my st build](https://github.com/maciejszulia/st)).
+A terminal UI wraps a long path over two rows, so the word may be only a part of the link; `open-link` then
+completes it from `~/.cache/claude-links`, the index that the [`link-guard.py`](hooks/link-guard.py) hook writes
+after every answer.
+
+```
+python3 tools/open-link --demo
+tools/open-link --print '~/notes/rules.md:12'
+```
+
 ## Hooks
 
 Hooks that belong to no single skill live in [`hooks/`](hooks).
 
 | Hook | Event | What it does |
 |---|---|---|
-| [`link-guard.py`](hooks/link-guard.py) | `Stop` | Blocks an answer once when it says something was saved (`zapisane`, `zapisałem`, `dopisałem`) and carries no link; a word that only describes (`nie zapisałem`, `czy jest zapisane`) does not count. A link is a path with a line number or a URL. `--selftest` runs 33 cases. |
+| [`link-guard.py`](hooks/link-guard.py) | `Stop` | Blocks an answer once when it says something was saved (`zapisane`, `zapisałem`, `dopisałem`) and carries no link; a word that only describes (`nie zapisałem`, `czy jest zapisane`) does not count. A link is a path with a line number or a URL. It also blocks once when a file link (`/path/file.md:12`) points at a file that does not exist, and it writes every URL and every absolute path of the answer to `~/.cache/claude-links` for [`tools/open-link`](tools/open-link). `--selftest` runs 43 cases. |
 | [`boldness-nudge.py`](hooks/boldness-nudge.py) | `SessionStart` | Counts the job-application cards and the order components that wait for me and prints one context line; prints nothing when both counts are 0. Read-only. `--selftest` builds a temporary ledger. |
 | [`agent-journal.py`](hooks/agent-journal.py) | every event (proposed, not installed) | Appends 1 JSON line per event with the hash of the line before, so an edited or deleted line breaks the chain. `--verify` checks a day, `--lifecycle` prints each subagent's start, stop and minutes, `--self-check` tampers in a temporary folder. Never blocks a tool call. |
 

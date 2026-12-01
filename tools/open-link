@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Open the link under the cursor in the program that fits it.
+
+The st terminal calls this on Ctrl+click with the word under the pointer (openlink() in x.c of the st build).
+A terminal UI wraps a long path over two rows, so the word may be only a part of the link. The full link is
+then looked up in ~/.cache/claude-links, the index that hooks/link-guard.py writes after every answer.
+
+    http(s) address                          chromium
+    Markdown page in the SilverBullet space  chromium, at the page and the line
+    text file                                nvim in a new st window, at the line
+    any other file, a directory              xdg-open
+
+Usage: open-link WORD            open the link
+       open-link --print WORD    print the command and do not run it
+       open-link --demo          self-check
+Environment: SB_URL (default http://127.0.0.1:3002), SB_SPACE (default ~/.local/share/silverbullet/space).
+"""
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+from urllib.parse import quote
+
+INDEX = os.path.expanduser("~/.cache/claude-links")
+SB_URL = os.environ.get("SB_URL", "http://127.0.0.1:3002").rstrip("/")
+SB_SPACE = os.path.realpath(os.path.expanduser(os.environ.get("SB_SPACE", "~/.local/share/silverbullet/space")))
+VIEWED = (".html", ".htm", ".svg")  # text files that people look at; with a line number they open in the editor
+MARKS = "`'\"()[]<>{}„”“‚’«»*|,;"   # punctuation and Markdown marks that can stand around a link
+
+
+def clean(word):
+    """The word without the marks around it and without the sentence punctuation after it."""
+    return word.strip().strip(MARKS).rstrip(".:!?").strip(MARKS)
+
+
+def split(link):
+    """(path, line or None) of 'path', 'path:12' or 'path:12:5'."""
+    m = re.fullmatch(r"(.+?)(?::(\d+))?(?::\d+)?", link)
+    return m.group(1), m.group(2)
+
+
+def is_url(link):
+    return re.match(r"https?://", link) is not None  # no other scheme is ever opened
+
+
+def exists(link):
+    return os.path.exists(os.path.expanduser(split(link)[0]))
+
+
+def resolve(word, index):
+    """The full link for a word, or None: the word itself, or the newest index entry that contains it."""
+    link = clean(word)
+    if not link:
+        return None
+    if link in index or (not is_url(link) and os.path.isfile(os.path.expanduser(split(link)[0]))):
+        return link
+    # ponytail: a directory that no answer named, and that starts a longer indexed path, opens that path;
+    # compare the pointer row with the row width in st if this ever picks the wrong target.
+    if len(link) >= 6:  # a shorter fragment fits too many entries
+        for entry in reversed(index):
+            if link in entry and (is_url(entry) or exists(entry)):
+                return entry
+    return link if is_url(link) or exists(link) else None
+
+
+def is_text(path):
+    try:
+        with open(path, "rb") as f:
+            return b"\0" not in f.read(2048)
+    except OSError:
+        return False
+
+
+def command(link):
+    """The argv that opens a resolved link. A path is made absolute, so no argument can start with '-'."""
+    if is_url(link):
+        return ["chromium", link]
+    path, line = split(link)
+    path = os.path.realpath(os.path.expanduser(path))
+    if path.startswith(SB_SPACE + os.sep) and path.endswith(".md"):
+        page = quote(os.path.relpath(path, SB_SPACE)[:-3])
+        return ["chromium", f"{SB_URL}/{page}" + (f"@L{line}" if line else "")]
+    if os.path.isfile(path) and (line or not path.lower().endswith(VIEWED)) and is_text(path):
+        return ["st", "-e", "nvim"] + ([f"+{line}"] if line else []) + [path]
+    return ["xdg-open", path]
+
+
+def demo():
+    global SB_SPACE
+    assert clean("`/a/b.md:12`.") == "/a/b.md:12"
+    assert clean("(https://x.y/z),") == "https://x.y/z"
+    assert clean("**~/a.md:3**:") == "~/a.md:3"
+    assert split("/a/b.md:12:5") == ("/a/b.md", "12") and split("/a/b") == ("/a/b", None)
+    with tempfile.TemporaryDirectory() as d:
+        d = os.path.realpath(d)
+        SB_SPACE = os.path.join(d, "space")
+        note = os.path.join(d, "notes", "a-long-file-name.md")
+        page = os.path.join(SB_SPACE, "dir", "Strona ą.md")
+        view, image = os.path.join(d, "report.html"), os.path.join(d, "image.png")
+        for path, data in ((note, b"x\n"), (page, b"x\n"), (view, b"<p>x</p>\n"), (image, b"\x89PNG\0\0")):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(data)
+        # the routing table
+        assert command("https://example.com/a") == ["chromium", "https://example.com/a"]
+        assert command(f"{page}:27") == ["chromium", f"{SB_URL}/dir/Strona%20%C4%85@L27"]
+        assert command(page) == ["chromium", f"{SB_URL}/dir/Strona%20%C4%85"]
+        assert command(f"{note}:12") == ["st", "-e", "nvim", "+12", note]
+        assert command(note) == ["st", "-e", "nvim", note]
+        assert command(view) == ["xdg-open", view] and command(f"{view}:3") == ["st", "-e", "nvim", "+3", view]
+        assert command(image) == ["xdg-open", image] and command(d) == ["xdg-open", d]
+        # a word that is only a part of a wrapped link is completed from the index, the newest entry first
+        index = [f"{note}:1", "https://example.com/a/very/long/address", f"{note}:12", d]
+        assert resolve(f"`{note}:12`.", index) == f"{note}:12"
+        assert resolve("-file-name.md:12`", index) == f"{note}:12"       # the second row of a wrapped path
+        assert resolve(note[:len(d) + 9], index) == f"{note}:12"         # the first row of a wrapped path
+        assert resolve("https://example.com/a/very", index) == "https://example.com/a/very/long/address"
+        assert resolve(d, index) == d                                    # a directory that an answer named
+        assert resolve(note, []) == note and resolve("https://example.com/b", []) == "https://example.com/b"
+        assert resolve("/no/such/file.md:3", index) is None and resolve("md:12", index) is None
+        assert resolve("--help", index) is None and resolve("", index) is None
+    print("ok")
+
+
+def main(argv):
+    if argv == ["--demo"]:
+        return demo()
+    dry = argv[:1] == ["--print"]
+    words = argv[1:] if dry else argv
+    if len(words) != 1:
+        sys.exit(__doc__)
+    try:
+        with open(INDEX, encoding="utf-8") as f:
+            index = f.read().split("\n")
+    except OSError:
+        index = []
+    if not clean(words[0]):
+        return  # a click on empty space is no request
+    link = resolve(words[0], index)
+    if link is None:
+        message = f"no file and no saved link for: {clean(words[0])[:200]}"
+        if not dry:
+            try:
+                subprocess.run(["notify-send", "open-link", message], check=False)
+            except OSError:
+                pass  # no notification daemon; the exit message below still says it
+        sys.exit(f"open-link: {message}")
+    cmd = command(link)
+    if dry:
+        print(shlex.join(cmd))
+    else:
+        subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
