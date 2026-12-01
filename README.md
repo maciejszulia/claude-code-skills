@@ -336,7 +336,7 @@ Fourteen hooks are wired in my `settings.json` (counted on 2026-12-01). All four
 | `today-with-date.py` | `UserPromptSubmit` | Adds the current date and time to each prompt. | [`hooks/`](hooks) |
 | `drift-check-trigger.py` | `UserPromptSubmit` | Reminds the session to run `drift-check` on "zadaj to info" or "zapisz to info". | [`hooks/`](hooks) |
 
-`claude-guard.py` and `secrets-guard.sh` are cleaned copies: the protected paths and the extra secret file names are examples. The three `sb-mem` hooks in
+`claude-guard.py` and `secrets-guard.sh` are cleaned copies: the protected paths and the extra secret file names are examples. [`hooks/test_guards.py`](hooks/test_guards.py) feeds both guards the known bypasses and a set of normal commands as hook JSON and checks the exit codes: `python3 hooks/test_guards.py hooks`. The three `sb-mem` hooks in
 this repository are newer than the installed ones: they carry `--selftest`.
 
 ## Agents
