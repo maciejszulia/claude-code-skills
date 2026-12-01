@@ -16,6 +16,9 @@ second session writes the code, subagents run only on my order, and hooks keep t
 | [`github-readme`](#github-readme) | a repository is created or a large commit lands | Rules and checks for a README a recruiter reads in 30 s; a hook asks for an update after a large commit. |
 | [`boldness-brains`](#boldness-brains) | at session start and when I ask where I stand | Counts the closing actions that wait for me and suggests at most 3 of them before more tooling. |
 | [`polszczyzna-kontrolowana`](#polszczyzna-kontrolowana) | Polish text that people act on | Controlled Polish: 32 numbered rules that leave each sentence one meaning. |
+| [`todo`](#todo) | I ask what is still open | Finds what is not done, proposes a plan and asks me about every point before any work starts. |
+| [`session-report`](#session-report) | I ask for a report of a session | Writes the session report as an HTML page with a clickable link to each source, opens it in Chromium and gives me the path. |
+| [`apply-without-captcha`](#apply-without-captcha) | I ask to collect job offers or send applications | Collects offers only from channels without CAPTCHA or Cloudflare, builds a CV and a message, and leaves me only the cards that need a manual click. |
 
 Two more skills live in [tractatus-skills](https://github.com/maciejszulia/tractatus-skills):
 `tractatus-sense` (truth-conditions of a request) and `tractatus-verify` (truth table for a claim).
@@ -195,6 +198,30 @@ File: [`SKILL.md`](skills/polszczyzna-kontrolowana/SKILL.md). The rule set, the 
 measurement data live in their own repository:
 [polszczyzna-kontrolowana](https://github.com/maciejszulia/polszczyzna-kontrolowana).
 
+## todo
+
+Finds what is still not done, proposes a plan and asks me about every point before any work
+starts: one question per numbered point, and the work begins only after the answer to the
+final question.
+
+File: [`SKILL.md`](skills/todo/SKILL.md).
+
+## session-report
+
+Writes the report of a session as an HTML page with a clickable link to each source, opens it
+in Chromium and gives me the path.
+
+File: [`SKILL.md`](skills/session-report/SKILL.md).
+
+## apply-without-captcha
+
+Collects job offers only from channels without CAPTCHA or Cloudflare, builds a CV and a message
+for each offer, and leaves me only the cards that need a manual click. The name, the logins
+and the CV path are placeholders (`<OWNER_NAME>`, `<LOGIN>`, `<CV_PATH>`).
+
+Files: [`SKILL.md`](skills/apply-without-captcha/SKILL.md) and a test in
+[`scripts/`](skills/apply-without-captcha/scripts).
+
 ## Model routing
 
 ![Owner, lead, worker, executor, ledger, check, accept, rule update](docs/diagrams/model-routing.svg)
@@ -269,6 +296,13 @@ Hooks that belong to no single skill live in [`hooks/`](hooks).
 | [`link-guard.py`](hooks/link-guard.py) | `Stop` | Blocks an answer once when it says something was saved (`zapisane`, `zapisałem`, `dopisałem`) and carries no link; a word that only describes (`nie zapisałem`, `czy jest zapisane`) does not count. A link is a path with a line number or a URL. It also blocks once when a file link (`/path/file.md:12`) points at a file that does not exist, and it writes every URL and every absolute path of the answer to `~/.cache/claude-links` for [`tools/open-link`](tools/open-link). `--selftest` runs 44 cases. |
 | [`boldness-nudge.py`](hooks/boldness-nudge.py) | `SessionStart` | Counts the job-application cards and the order components that wait for me and prints one context line; prints nothing when both counts are 0. Read-only. `--selftest` builds a temporary ledger. |
 | [`agent-journal.py`](hooks/agent-journal.py) | every event (proposed, not installed) | Appends 1 JSON line per event with the hash of the line before, so an edited or deleted line breaks the chain. `--verify` checks a day, `--lifecycle` prints each subagent's start, stop and minutes, `--self-check` tampers in a temporary folder. Never blocks a tool call. |
+| [`claude-guard.py`](hooks/claude-guard.py) | `PreToolUse` | Checks each Bash command against danger patterns (removal outside safe zones, a force push, `git reset --hard`, edits to protected live checkouts) and blocks it in enforce mode. The protected paths are examples. |
+| [`secrets-guard.sh`](hooks/secrets-guard.sh) | `PreToolUse` | Blocks Bash, Read, Grep and Glob calls that point to secret files (`.env`, `.passwords`, `auth.json`, SSH keys, `*.pem`) until I allow them. The extra file names are examples. |
+| [`sb-provenance.py`](hooks/sb-provenance.py) | `SessionStart`, `PostToolUse`, `SessionEnd` | Keeps a provenance footer on each SilverBullet page a session writes: date, model, session, action. |
+| [`doradca.py`](hooks/doradca.py) | `UserPromptSubmit`, `PreToolUse` | Adds one line of advice on the way of working to each prompt and a checklist before an Agent or Workflow call; never blocks. |
+| [`today-with-date.py`](hooks/today-with-date.py) | `UserPromptSubmit` | Adds the current date and time to each prompt, so that every "today" in an answer carries a date. |
+| [`drift-check-trigger.py`](hooks/drift-check-trigger.py) | `UserPromptSubmit` | Reminds the session to run `drift-check` when a prompt says "zadaj to info" or "zapisz to info". |
+| [`tmp-cleanup.py`](hooks/tmp-cleanup.py) | `SessionEnd` (proposed, not installed) | Removes the scratchpads of sessions that ended at least 24 hours ago and have no live process. |
 
 ```sh
 cp hooks/link-guard.py ~/.claude/hooks/
@@ -278,11 +312,12 @@ cp hooks/boldness-nudge.py ~/.claude/hooks/
 cp hooks/agent-journal.py ~/.claude/hooks/
 # then add it under SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure,
 # SubagentStart, SubagentStop, Stop and SessionEnd: python3 ~/.claude/hooks/agent-journal.py
+# every other hook in hooks/: copy it to ~/.claude/hooks/ and add it under the event in the table
 ```
 
 ### Every hook my sessions run
 
-Twelve hooks are wired in my `settings.json` (counted on 2026-11-16). Eight of them are in this repository.
+Fourteen hooks are wired in my `settings.json` (counted on 2026-12-01). All fourteen are in this repository.
 
 | Hook | Event | What it does | Source |
 |---|---|---|---|
@@ -294,13 +329,28 @@ Twelve hooks are wired in my `settings.json` (counted on 2026-11-16). Eight of t
 | `readme-guard.py` | `PostToolUse` | Asks for a README update after a large commit. | [`skills/github-readme/hooks/`](skills/github-readme/hooks) |
 | `link-guard.py` | `Stop` | Asks for a link when an answer says something was saved. | [`hooks/`](hooks) |
 | `boldness-nudge.py` | `SessionStart` | Counts the closing actions that wait for me. | [`hooks/`](hooks) |
-| `claude-guard.py` | `PreToolUse` | Blocks dangerous shell commands: `rm -rf` outside safe zones, a force push, `git reset --hard`, a bare `git stash`, removal of another session's worktree or branch. | not published yet |
-| `secrets-guard.sh` | `PreToolUse` | Blocks access to files with secrets unless I allow it. | not published yet |
-| `sb-provenance.py` | `SessionStart`, `PostToolUse`, `SessionEnd` | Adds a provenance footer to each SilverBullet page a session writes: date, model, session, action. | not published yet |
-| `doradca.py` | `UserPromptSubmit`, `PreToolUse` | Reminds the session to suggest a fitting way of working (a skill, a hook, a worktree) in one line. | not published yet |
+| `claude-guard.py` | `PreToolUse` | Blocks dangerous shell commands: `rm -rf` outside safe zones, a force push, `git reset --hard`, a bare `git stash`, removal of another session's worktree or branch. | [`hooks/`](hooks), cleaned copy |
+| `secrets-guard.sh` | `PreToolUse` | Blocks access to files with secrets unless I allow it. | [`hooks/`](hooks), cleaned copy |
+| `sb-provenance.py` | `SessionStart`, `PostToolUse`, `SessionEnd` | Adds a provenance footer to each SilverBullet page a session writes: date, model, session, action. | [`hooks/`](hooks) |
+| `doradca.py` | `UserPromptSubmit`, `PreToolUse` | Reminds the session to suggest a fitting way of working (a skill, a hook, a worktree) in one line. | [`hooks/`](hooks) |
+| `today-with-date.py` | `UserPromptSubmit` | Adds the current date and time to each prompt. | [`hooks/`](hooks) |
+| `drift-check-trigger.py` | `UserPromptSubmit` | Reminds the session to run `drift-check` on "zadaj to info" or "zapisz to info". | [`hooks/`](hooks) |
 
-The four unpublished hooks name local paths; a cleaned copy of each follows. The three `sb-mem` hooks in
+`claude-guard.py` and `secrets-guard.sh` are cleaned copies: the protected paths and the extra secret file names are examples. The three `sb-mem` hooks in
 this repository are newer than the installed ones: they carry `--selftest`.
+
+## Agents
+
+Five agent definitions for my fleet live in [`agents/team/`](agents/team). Each one does one
+bounded job and never spawns another agent. Copy them to `~/.claude/agents/` to use them.
+
+| Agent | What it does |
+|---|---|
+| [`reader-fable-high`](agents/team/reader-fable-high.md) | Reads and reviews one bounded target (a branch, a handoff, a directory) and returns findings with file:line. |
+| [`reader-opus5`](agents/team/reader-opus5-1m.md) | Reads a whole repository or a long report and checks it against the code and git. |
+| [`worker-fable-high`](agents/team/worker-fable-high.md) | Does one scoped task with exact commands and an expected output shape. |
+| [`worker-opus48`](agents/team/worker-opus48.md) | Does one scoped task with exact commands and an expected output shape. |
+| [`worker-opus5`](agents/team/worker-opus5-1m.md) | Writes the code of one scoped implementation task with exact files and commands. |
 
 ## MCP servers and plugins
 
@@ -315,6 +365,26 @@ this repository are newer than the installed ones: they carry `--selftest`.
 
 More of my skills live in [book-skills](https://github.com/maciejszulia/book-skills) (six skills from C++ and
 mathematics books) and [neurophify](https://github.com/maciejszulia/neurophify) (one skill).
+
+## Third-party skills I use
+
+These skills come from other authors. This repository holds none of their code.
+
+| Skills | Source | License |
+|---|---|---|
+| `impeccable` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 |
+| `agent-browser` | [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser) | Apache-2.0 |
+| `seo` and the `seo-*` skills, the `seo-*` agents | [AgriciDaniel/claude-seo](https://github.com/AgriciDaniel/claude-seo) | MIT |
+| the Stitch skills (`code-to-design`, `design-md`, `generate-design` and others) | [google-labs-code/stitch-skills](https://github.com/google-labs-code/stitch-skills) | Apache-2.0 |
+| `hallmark` | [Nutlope/hallmark](https://github.com/Nutlope/hallmark) | MIT |
+| `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) | MIT |
+| `excalidraw-diagram` | [coleam00/excalidraw-diagram-skill](https://github.com/coleam00/excalidraw-diagram-skill) | see the source |
+| `seo-audit`, `ai-seo`, `schema`, `copywriting`, `pricing`, `referrals` | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | see the source |
+| `humanizer` | [blader/humanizer](https://github.com/blader/humanizer) | MIT |
+| `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | MIT |
+| `create-adr` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | CC-BY-4.0 |
+| `domain-modeling`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT |
+| agent personas: engineering, finance, specialized, support, testing | [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents) | MIT |
 
 ## Install
 
@@ -340,3 +410,5 @@ python3 tools/render_diagrams.py
 ## Documentation
 
 [Architecture documentation](docs/architecture/README.md)
+
+[AGENTS.md](docs/AGENTS.md): the engineering, budget and language rules that every agent session of mine reads (in English and Polish).
