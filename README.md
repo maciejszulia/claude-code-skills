@@ -379,10 +379,13 @@ These skills come from other authors. This repository holds none of their code.
 | `hallmark` | [Nutlope/hallmark](https://github.com/Nutlope/hallmark) | MIT |
 | `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) | MIT |
 | `excalidraw-diagram` | [coleam00/excalidraw-diagram-skill](https://github.com/coleam00/excalidraw-diagram-skill) | see the source |
-| `seo-audit`, `ai-seo`, `schema`, `copywriting`, `pricing`, `referrals` | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | see the source |
+| `seo-audit`, `ai-seo`, `schema`, `copywriting`, `copy-editing`, `pricing`, `referrals`, `cro`, `emails` | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | MIT |
 | `humanizer` | [blader/humanizer](https://github.com/blader/humanizer) | MIT |
 | `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | MIT |
-| `create-adr` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | CC-BY-4.0 |
+| `create-adr`, `perf-lighthouse` | [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills) | CC-BY-4.0 |
+| `chrome-devtools-cli` | [ChromeDevTools/chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) | Apache-2.0 |
+| `resume-builder` | [dabydat/resume-builder-skill](https://github.com/dabydat/resume-builder-skill) | MIT |
+| `fable-mode` | [mrtooher/fable-mode](https://github.com/mrtooher/fable-mode) | see the source |
 | `domain-modeling`, `writing-for-agents` | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT |
 | agent personas: engineering, finance, specialized, support, testing | [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents) | MIT |
 
