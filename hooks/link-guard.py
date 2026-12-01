@@ -78,7 +78,8 @@ def remember(text, index=INDEX):
         lines = [line for line in old if line and line not in new] + new
         os.makedirs(os.path.dirname(index), exist_ok=True)
         tmp = f"{index}.{os.getpid()}"
-        with open(tmp, "w", encoding="utf-8") as f:
+        # the answers of every session pass through here: the index is readable by the owner only
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
             f.write("\n".join(lines[-KEEP:]) + "\n")
         os.replace(tmp, index)
     except OSError:
@@ -123,6 +124,7 @@ def selftest():
         remember(f"Zobacz `{here}:1` i https://example.com/a.", index)
         remember(f"Znowu {here}:1 oraz ~/x.md:2, bez src/app.py:3.", index)
         assert open(index, encoding="utf-8").read().split() == ["https://example.com/a", f"{here}:1", "~/x.md:2"]
+        assert os.stat(index).st_mode & 0o777 == 0o600
     assert say("Commit: https://example.com/c/abc, zapisane.") is None
     assert say("Partia 1 rusza.") is None
     assert say("Zapisanie pliku trwa 2 s.") is None          # the noun is not a claim about a finished save
