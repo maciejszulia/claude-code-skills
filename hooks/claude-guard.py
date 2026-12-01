@@ -23,18 +23,23 @@ cmd = event.get("tool_input", {}).get("command", "")
 if not cmd:
     sys.exit(0)
 
-if re.match(r"\s*(grep|rg|echo|printf)\b", cmd) and not re.search(r"[;&|>]", cmd):
+if re.match(r"\s*(grep|rg|echo|printf)\b", cmd) and not re.search(r"[;&|>\n`]|\$\(|<\(", cmd):
     sys.exit(0)
 
 def strip_literals(c):
-    # heredoc bodies: <<'TAG' ... TAG  /  <<TAG ... TAG
-    c = re.sub(r"<<-?\s*['\"]?(\w+)['\"]?\n.*?\n\1(?=\s|$)", "<<HEREDOC", c, flags=re.S)
-    # long quoted literals (messages to agents, commit bodies) — paths and flags are short
-    c = re.sub(r"\"[^\"\n]{60,}\"", '""', c)
+    # heredoc bodies: <<'TAG' ... TAG  /  <<TAG ... TAG (unquoted TAG with $( or ` in the body runs code: kept)
+    c = re.sub(r"<<-?\s*(['\"]?)(\w+)\1\n(.*?)\n\2(?=\s|$)",
+               lambda m: m.group(0) if not m.group(1) and re.search(r"\$\(|`", m.group(3)) else "<<HEREDOC",
+               c, flags=re.S)
+    # long quoted literals (messages to agents, commit bodies) — paths and flags are short;
+    # a double-quoted literal with $( or ` runs code: kept
+    c = re.sub(r"\"[^\"\n`]{60,}\"", lambda m: m.group(0) if "$(" in m.group(0) else '""', c)
     c = re.sub(r"'[^'\n]{60,}'", "''", c)
     return c
 
-cmd = strip_literals(cmd)
+# A shell fed a literal (bash -c "...", bash <<EOF, eval) runs it: nothing is stripped then.
+if not re.search(r"(?:^|[\s;&|(`/])(?:(?:ba|z|da|k)?sh|eval)(?=\s|$)", cmd):
+    cmd = strip_literals(cmd)
 
 SAFE_RM_ZONES = re.compile(
     r"/tmp/|/var/tmp/|worktrees/review-|node_modules|scratchpad|-bench|\.omx/|\.claude/jobs/"
@@ -50,19 +55,19 @@ def non_review_worktree(c):
 
 
 def rm_rf(c):
-    for m in re.finditer(r"\brm\s+((?:-[A-Za-z-]+\s+)+)", c):
-        flags = m.group(1)
+    hit = re.search(r"\bfind\b[^;&|\n]*\s-delete\b", c)
+    for m in re.finditer(r"(?<![\w.-])rm\s+([^;&|\n]*)", c):  # flags may follow the path
+        flags = " ".join(t for t in m.group(1).split() if t.startswith("-"))
         if (re.search(r"r", flags, re.I) and "f" in flags) or "--force" in flags:
-            if PROTECTED_PATHS.search(c) or non_review_worktree(c) or not SAFE_RM_ZONES.search(c):
-                return True
-    return False
+            hit = True
+    return hit and (PROTECTED_PATHS.search(c) or non_review_worktree(c) or not SAFE_RM_ZONES.search(c))
 
 
 RULES = [
     ("rm-rf-poza-strefa", rm_rf),
     ("force-push",
-     lambda c: re.search(r"git\s+push\b[^|;&]*(--force(-with-lease)?\b|\s-f\b)", c)),
-    ("git-reset-hard", lambda c: re.search(r"git\s+reset\s+--hard", c)),
+     lambda c: re.search(r"git\s+(?:-C\s+\S+\s+)?push\b[^|;&]*(--force(-with-lease)?\b|\s-f\b|\s\+\S)", c)),
+    ("git-reset-hard", lambda c: re.search(r"git\s+(?:-C\s+\S+\s+)?reset\b[^|;&]*--hard", c)),
     ("git-worktree-remove-cudzy",
      lambda c: re.search(r"git\s+(-C\s+\S+\s+)?worktree\s+(remove|prune)\b", c)
      and (non_review_worktree(c) or "review-" not in c)),
@@ -81,7 +86,8 @@ RULES = [
     ("mkfs", lambda c: re.search(r"\bmkfs(\.|\s)", c)),
     ("dd-na-urzadzenie", lambda c: re.search(r"\bdd\b[^|;&]*\bof=/dev/", c)),
     ("zapis-do-blockdev", lambda c: re.search(r">\s*/dev/(sd|nvme|mmcblk|loop)", c)),
-    ("curl-pipe-sh", lambda c: re.search(r"\b(curl|wget)\b[^|;&]*\|\s*(ba|z|da)?sh\b", c)),
+    ("curl-pipe-sh", lambda c: re.search(r"\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(ba|z|da)?sh\b", c)
+     or re.search(r"\b(ba|z|da)?sh\b[^|;&\n]*(<\(|\$\()\s*(curl|wget)\b", c)),
 ]
 
 hits = [name for name, rule in RULES if rule(cmd)]
