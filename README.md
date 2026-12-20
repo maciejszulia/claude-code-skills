@@ -287,6 +287,44 @@ python3 tools/open-link --demo
 tools/open-link --print '~/notes/rules.md:12'
 ```
 
+## Diagram check
+
+[`tools/diagram-check`](tools/diagram-check), standard library plus `rsvg-convert`, checks that the text of an SVG
+diagram is still readable at the width a README shows it. A page scales a wide diagram down, and the text shrinks
+with it: 16 px in a diagram 1800 px wide shows as 8 px at 900 px. For each file the tool reads the viewBox width,
+finds the smallest font size of any text (inline styles, stylesheet rules, attributes, nested `<svg>`), computes
+the size at the page width and renders a PNG at that width to look at. A file fails below 12 px; the message names
+the two numbers that make it pass. Exit code 0 means every file passes, 1 a file below the threshold, 2 a file
+that could not be read or rendered.
+
+```
+tools/diagram-check --self-test
+tools/diagram-check docs/diagrams --out /tmp/png
+tools/diagram-check docs/diagrams --json | jq '.[] | select(.verdict != "OK")'
+```
+
+With `--hook` the same file is a `PostToolUse` hook for `Bash`: after a command that runs `d2` it checks the SVG
+files the command names and adds the verdict and the PNG paths to the context. It never blocks, and a command
+without `d2` costs about 50 ms.
+
+```json
+"PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
+                 "command": "python3 /path/to/tools/diagram-check --hook"}]}]
+```
+
+## Site shots
+
+[`tools/site-shots`](tools/site-shots), standard library plus Chromium, takes screenshots of one or more pages
+at several widths (390, 768 and 1440 px by default). Each run starts `chromium --headless=new` with a browser
+profile of its own in a temporary directory: no window, no display, no personal profile. A file name is made of
+the host, the path and the width (`example.com-pricing-390.png`). A server that does not answer is a failed row
+with the reason, not a screenshot of an error page.
+
+```
+tools/site-shots --self-test
+tools/site-shots localhost:5173 localhost:5173/pricing --out shots --height 900
+```
+
 ## Hooks
 
 Hooks that belong to no single skill live in [`hooks/`](hooks).

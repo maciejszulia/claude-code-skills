@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Check that the text of an SVG diagram is still readable at the width a README shows it.
+
+A wide diagram is scaled down to the page width, and its text shrinks with it. For every SVG this tool
+reads the viewBox width W, finds the smallest font size of any text, and computes the effective size:
+
+    effective = font * WIDTH / W    when W > WIDTH, else the font size itself
+
+A file fails when the effective size is below MIN_PX. Every file is also rendered to a PNG at the width
+the verdict is for (WIDTH, or W when the diagram is narrower), so a person or an agent can look at it.
+
+Exit codes: 0 every file passes; 1 at least one file is below the threshold;
+            2 wrong usage, an unreadable file or a failed render.
+"""
+import json
+import os
+import re
+import sys
+
+# The hook runs after every Bash command, so this file imports only what the "no d2 in the command" path needs.
+# Each heavier module (argparse, subprocess, xml) is imported in the function that uses it: 50 ms instead of 150 ms.
+
+EXAMPLES = """examples:
+  diagram-check docs/diagrams                       every *.svg below the directory
+  diagram-check a.svg b.svg --out /tmp/png          PNG files go to /tmp/png
+  diagram-check docs/diagrams --json | jq '.[] | select(.verdict != "OK")'
+  diagram-check --hook < event.json                 Claude Code PostToolUse hook (Bash), never blocks
+  diagram-check --self-test
+
+Claude Code hook, in the "hooks" key of settings.json:
+  "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
+                   "command": "python3 /path/to/tools/diagram-check --hook"}]}]
+"""
+DEFAULT_OUT = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "diagram-check")
+NO_TEXT = {"style", "script", "title", "desc", "metadata"}  # elements whose content is never drawn as text
+UNIT = {"": 1, "px": 1, "pt": 4 / 3, "pc": 16, "in": 96, "mm": 96 / 25.4, "cm": 96 / 2.54, "rem": 16}
+LENGTH = re.compile(r"\s*(\d*\.?\d+)\s*([a-z%]*)\s*$", re.I)
+D2_CALL = re.compile(r"(?:^|[\s;&|(/])d2\s")
+SVG_NAME = re.compile(r"""[^\s'"`;&|<>()=]+\.svg\b""")
+CD = re.compile(r"""(?:^|&&|;|\()\s*cd\s+("[^"]+"|'[^']+'|[^\s;&|)]+)""")
+
+
+def local(tag):
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def to_px(value, parent):
+    """A CSS length in px; em and % are relative to the inherited size. None for a keyword or no value."""
+    m = LENGTH.match(value or "")
+    if not m:
+        return None
+    number, unit = float(m.group(1)), m.group(2).lower()
+    if unit in ("em", "%"):
+        return number * parent / (100 if unit == "%" else 1)
+    return number * UNIT[unit] if unit in UNIT else None
+
+
+def declared(style):
+    """The font size that a block of CSS declarations sets: font-size, or the size inside the font shorthand."""
+    m = re.search(r"(?:^|[;\s])font-size\s*:\s*([^;!]+)", style, re.I)
+    if m:
+        return m.group(1).strip()
+    m = re.search(r"(?:^|[;\s])font\s*:[^;]*?(\d*\.?\d+(?:px|pt|pc|in|mm|cm|rem|em|%))", style, re.I)
+    return m.group(1) if m else None
+
+
+def css_rules(root):
+    """[(compounds, font size)] for every rule of every <style> that sets a font size.
+    A compound is (tag or None, classes); the last one names the element, the others its ancestors."""
+    rules = []
+    for el in root.iter():
+        if local(el.tag) != "style":
+            continue
+        css = re.sub(r"/\*.*?\*/", "", el.text or "", flags=re.S)
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            value = declared(body)
+            if value is None or selectors.lstrip().startswith("@"):
+                continue
+            for selector in selectors.split(","):
+                # ponytail: a compound is a tag with classes; a rule keyed on an id or an attribute is skipped, and
+                # ancestors match in any order. Use a CSS parser if diagrams start to rely on more than that.
+                found = [re.fullmatch(r"([a-zA-Z][\w-]*|\*)?((?:\.[\w-]+)*)(?::[\w-]+)*", part)
+                         for part in re.split(r"[\s>+~]+", selector.strip())]
+                if all(m and (m.group(1) or m.group(2)) for m in found):
+                    rules.append(([(None if m.group(1) in (None, "*") else m.group(1),
+                                    frozenset(m.group(2).split(".")[1:])) for m in found], value))
+    return rules
+
+
+def fits(compound, tag, classes):
+    return compound[0] in (None, tag) and compound[1] <= classes
+
+
+def font_sizes(el, rules, inherited=16.0, scale=1.0, above=()):
+    """The font size, in units of the outer viewBox, of every element that draws text."""
+    tag = local(el.tag)
+    if tag in NO_TEXT:
+        return
+    if tag == "svg" and above:
+        box, width = view_box(el), to_px(el.get("width"), 0)
+        if box and width:
+            scale *= width / box[0]
+    # ponytail: transform="scale(..)" is not followed; D2 and most diagram tools do not scale text that way.
+    classes = set((el.get("class") or "").split())
+    from_css = [to_px(value, inherited) for compounds, value in rules if fits(compounds[-1], tag, classes)
+                and all(any(fits(c, *node) for node in above) for c in compounds[:-1])]
+    from_css = [size for size in from_css if size is not None]
+    # the cascade: inline style, then a stylesheet rule (the smallest one that matches), then the attribute
+    candidates = [to_px(declared(el.get("style") or ""), inherited), min(from_css, default=None),
+                  to_px(el.get("font-size"), inherited)]
+    size = next((c for c in candidates if c is not None), inherited)
+    if size > 0 and ((el.text or "").strip() or any((child.tail or "").strip() for child in el)):
+        yield size * scale
+    for child in el:
+        yield from font_sizes(child, rules, size, scale, above + ((tag, classes),))
+
+
+def view_box(el):
+    """(width, height) of the viewBox, or None."""
+    numbers = re.split(r"[\s,]+", (el.get("viewBox") or "").strip())
+    try:
+        width, height = float(numbers[2]), float(numbers[3])
+    except (IndexError, ValueError):
+        return None
+    return (width, height) if width > 0 and height > 0 else None
+
+
+def measure(path, min_px, ref):
+    """One result row for one SVG file. A file that cannot be measured gets the verdict ERROR and a reason."""
+    import xml.etree.ElementTree as ET
+    row = {"file": path, "width": None, "height": None, "min_font_px": None, "effective_px": None,
+           "verdict": "ERROR", "png": None, "error": None}
+    try:
+        root = ET.parse(path).getroot()
+    except OSError as e:
+        row["error"] = f"cannot read the file ({e.strerror})"
+        return row
+    except ET.ParseError as e:
+        row["error"] = f"not well-formed XML ({e}); render the diagram again"
+        return row
+    if local(root.tag) != "svg":
+        row["error"] = f"the root element is <{local(root.tag)}>, not <svg>"
+        return row
+    box = view_box(root)
+    if not box:
+        width, height = to_px(root.get("width"), 0), to_px(root.get("height"), 0)
+        if not width:
+            row["error"] = "no viewBox and no width on <svg>; add viewBox=\"0 0 W H\""
+            return row
+        box = (width, height or 0)
+    row["width"], row["height"] = box
+    sizes = list(font_sizes(root, css_rules(root)))
+    if sizes:
+        row["min_font_px"] = round(min(sizes), 2)
+        row["effective_px"] = round(min(sizes) * ref / box[0] if box[0] > ref else min(sizes), 2)
+    row["verdict"] = "FAIL" if sizes and row["effective_px"] < min_px else "OK"
+    return row
+
+
+def render(row, png, ref):
+    """Write the PNG of a measured file at the width the verdict is for; a failure turns the row into ERROR."""
+    import shutil
+    import subprocess
+    tool = shutil.which("rsvg-convert")
+    if not tool:
+        row.update(verdict="ERROR", error="rsvg-convert not found; install librsvg (font verdict was "
+                                          f"{row['verdict']})")
+        return
+    try:
+        done = subprocess.run([tool, "-w", str(round(min(row["width"], ref))), "-o", png, os.path.abspath(row["file"])],
+                              capture_output=True, text=True, timeout=120)
+        problem = done.stderr.strip().splitlines()[-1:] if done.returncode else []
+    except (OSError, subprocess.TimeoutExpired) as e:
+        problem = [str(e)]
+    if problem or not os.path.exists(png):
+        row.update(verdict="ERROR", error=f"rsvg-convert failed: {(problem or ['no output file'])[0]} (font verdict was "
+                                          f"{row['verdict']})")
+    else:
+        row["png"] = png
+
+
+def collect(paths):
+    """The SVG files named by the arguments: a file as given, a directory as every *.svg below it."""
+    files = []
+    for path in paths:
+        if os.path.isdir(path):
+            found = sorted(os.path.join(d, name) for d, _, names in os.walk(path) for name in names
+                           if name.lower().endswith(".svg"))
+            if not found:
+                sys.stderr.write(f"diagram-check: no .svg file below {path}\n")
+            files += found
+        else:
+            files.append(path)
+    return files
+
+
+def check(paths, out, min_px, ref):
+    """Measure and render every file. PNG names are the SVG names; a second file of the same name gets its directory."""
+    os.makedirs(out, exist_ok=True)
+    rows, used = [], set()
+    for path in dict.fromkeys(collect(paths)):
+        row = measure(path, min_px, ref)
+        if row["verdict"] != "ERROR":
+            parts = os.path.abspath(path).split(os.sep)
+            name, depth = os.path.splitext(parts[-1])[0], 1
+            while name in used and depth < len(parts):
+                depth += 1
+                name = f"{parts[-depth]}-{name}"
+            used.add(name)
+            render(row, os.path.join(os.path.abspath(out), name + ".png"), ref)
+        rows.append(row)
+    return rows
+
+
+def number(value):
+    return "-" if value is None else f"{value:g}"
+
+
+def advice(row, min_px, ref):
+    """What to change in a failing diagram, with the two numbers that make it pass."""
+    font, width = row["min_font_px"], row["width"]
+    return (f"{row['file']}: text of {number(font)} px shows as {number(row['effective_px'])} px at {ref:g} px wide. "
+            f"Fix: at this width the font must be at least {min_px * width / ref:.1f} px; with this font the diagram "
+            f"must be at most {font * ref / min_px:.0f} px wide.")
+
+
+def table(rows):
+    head = ("FILE", "SIZE", "MIN_FONT", "EFFECTIVE", "VERDICT", "PNG")
+    body = [(r["file"], "-" if r["width"] is None else f"{r['width']:g}x{r['height']:g}",
+             number(r["min_font_px"]), number(r["effective_px"]), r["verdict"], r["png"] or "-") for r in rows]
+    widths = [max(len(line[i]) for line in [head] + body) for i in range(len(head))]
+    return "\n".join("  ".join(cell.ljust(w) for cell, w in zip(line, widths)).rstrip() for line in [head] + body)
+
+
+def exit_code(rows):
+    verdicts = {r["verdict"] for r in rows}
+    return 2 if "ERROR" in verdicts or not rows else 1 if "FAIL" in verdicts else 0
+
+
+def hook_context(payload, out, min_px, ref):
+    """The context line for a PostToolUse event of a Bash command that ran d2, or None."""
+    command = str((payload.get("tool_input") or {}).get("command", ""))
+    if payload.get("tool_name", "Bash") != "Bash" or not D2_CALL.search(command):
+        return None
+    names = list(dict.fromkeys(SVG_NAME.findall(command)))
+    if not names:
+        return None
+    dirs = [payload.get("cwd") or os.getcwd()]
+    for target in CD.findall(command):
+        dirs.append(os.path.join(dirs[0], os.path.expanduser(target.strip("\"'"))))
+    files = list(dict.fromkeys(os.path.normpath(os.path.join(d, os.path.expanduser(name)))
+                               for name in names for d in dirs))
+    files = [f for f in files if os.path.isfile(f)]
+    if not files:
+        return (f"DIAGRAM-CHECK: komenda d2 wymienia pliki SVG ({', '.join(names)}), ale hook nie znalazł żadnego "
+                "z tych plików na dysku. Uruchom kontrolę ręcznie: diagram-check PLIK.svg")
+    lines = [f"DIAGRAM-CHECK: próg to czcionka co najmniej {min_px:g} px przy szerokości grafu {ref:g} px."]
+    rows = check(files, out, min_px, ref)
+    for row in rows:
+        if row["verdict"] == "ERROR":
+            lines.append(f"- {row['file']}: ERROR, {row['error']}")
+            continue
+        lines.append(f"- {row['file']}: {row['verdict']}, czcionka minimalna {number(row['min_font_px'])} px, "
+                     f"czcionka efektywna {number(row['effective_px'])} px, PNG: {row['png']}")
+        if row["verdict"] == "FAIL":
+            lines.append(f"  Poprawka: przy tej szerokości grafu ustaw czcionkę co najmniej {min_px * row['width'] / ref:.1f} px "
+                         f"albo przy tej czcionce zwęź graf do co najwyżej {row['min_font_px'] * ref / min_px:.0f} px. "
+                         "Potem wyrenderuj graf ponownie.")
+    lines.append("Obejrzyj każdy plik PNG narzędziem Read przed commitem.")
+    return "\n".join(lines)
+
+
+def png_size(path):
+    import struct
+    with open(path, "rb") as f:
+        return struct.unpack(">II", f.read(24)[16:24])
+
+
+def self_test():
+    import shutil
+    import tempfile
+    import xml.etree.ElementTree as ET
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} 200"><style>.small {{ font-size: {css}; }}'
+           ' .unused {{ font-size: 2px }}</style><rect width="{w}" height="200" fill="#fff"/>{body}</svg>')
+    with tempfile.TemporaryDirectory() as d:
+        good, bad, out = os.path.join(d, "good.svg"), os.path.join(d, "sub", "bad.svg"), os.path.join(d, "png")
+        os.makedirs(os.path.dirname(bad))
+        with open(good, "w", encoding="utf-8") as f:   # narrow diagram: the font size counts as written
+            f.write(svg.format(w=800, css="20px", body='<text x="10" y="50" style="font-size:14px">readable</text>'))
+        with open(bad, "w", encoding="utf-8") as f:    # wide diagram: 16 px from a stylesheet rule shows as 8 px
+            f.write(svg.format(w=1800, css="16px", body='<text x="10" y="50" class="small"><tspan>tiny</tspan></text>'))
+        row = measure(good, 12, 900)
+        assert (row["verdict"], row["min_font_px"], row["effective_px"]) == ("OK", 14, 14), row
+        row = measure(bad, 12, 900)
+        assert (row["verdict"], row["min_font_px"], row["effective_px"], row["width"]) == ("FAIL", 16, 8, 1800), row
+        assert measure(bad, 12, 1800)["verdict"] == "OK" and measure(good, 15, 900)["verdict"] == "FAIL"
+        assert "at least 24.0 px" in advice(row, 12, 900) and "at most 1200 px wide" in advice(row, 12, 900)
+        # the cascade: inline style beats a rule, a rule beats the attribute, em follows the parent, nested <svg> scales
+        root = ET.fromstring('<svg viewBox="0 0 100 100"><style>.a{font-size:10px} g.b text{font:bold 9pt/1 x}</style>'
+                             '<text class="a" style="font-size:30px">x</text><text class="a" font-size="40">x</text>'
+                             '<g font-size="20"><text font-size="0.5em">x</text><text>inherits</text></g>'
+                             '<g class="b"><text>x</text></g><text>default</text><title>skipped</title>'
+                             '<svg width="50" viewBox="0 0 100 10"><text font-size="14">half</text></svg></svg>')
+        assert list(font_sizes(root, css_rules(root))) == [30, 10, 10, 20, 12, 16, 7], list(font_sizes(root, css_rules(root)))
+        assert to_px("12pt", 16) == 16 and to_px("150%", 10) == 15 and to_px("medium", 16) is None
+        broken = os.path.join(d, "broken.svg")
+        with open(broken, "w", encoding="utf-8") as f:
+            f.write("<svg")
+        assert measure(broken, 12, 900)["verdict"] == "ERROR" and measure(d + "/none.svg", 12, 900)["verdict"] == "ERROR"
+        # the hook reads the files of the d2 command and never fires for another command
+        event = {"tool_name": "Bash", "cwd": d, "tool_input": {"command": "cd sub && d2 --layout elk bad.d2 bad.svg"}}
+        assert D2_CALL.search("d2 a.d2 a.svg") and D2_CALL.search("x && ~/.local/bin/d2 a.d2 a.svg")
+        assert not D2_CALL.search("cat brand-map.d2 > a.svg") and not D2_CALL.search("rsvg-convert a.svg")
+        assert hook_context(dict(event, tool_input={"command": "ls a.svg"}), out, 12, 900) is None
+        assert hook_context(dict(event, tool_input={"command": "d2 --version"}), out, 12, 900) is None
+        assert "nie znalazł" in hook_context(dict(event, tool_input={"command": "d2 x.d2 $OUT/x.svg"}), out, 12, 900)
+        if shutil.which("rsvg-convert"):
+            rows = check([d], out, 12, 900)
+            assert [r["verdict"] for r in rows] == ["ERROR", "OK", "FAIL"] and exit_code(rows) == 2, rows
+            rows = check([good, bad], out, 12, 900)
+            assert exit_code(rows) == 1 and exit_code(rows[:1]) == 0
+            assert png_size(rows[0]["png"])[0] == 800 and png_size(rows[1]["png"])[0] == 900, rows
+            context = hook_context(event, out, 12, 900)
+            assert "FAIL" in context and os.path.join(out, "bad.png") in context and "24.0 px" in context, context
+            print("ok")
+        else:
+            print("ok (render and hook checks skipped: rsvg-convert not found)")
+    return 0
+
+
+def main(argv):
+    event = None
+    if "--hook" in argv:
+        try:  # a hook never blocks: every error is silent and the exit code is 0
+            event = json.load(sys.stdin)
+            if not D2_CALL.search(str((event.get("tool_input") or {}).get("command", ""))):
+                return 0
+        except Exception:
+            return 0
+    import argparse
+    parser = argparse.ArgumentParser(prog="diagram-check", description=__doc__, epilog=EXAMPLES,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("paths", nargs="*", metavar="PATH", help="SVG file, or directory searched for *.svg")
+    parser.add_argument("--min-px", type=float, default=12, metavar="N", help="smallest effective font size that passes (default 12)")
+    parser.add_argument("--width", type=float, default=900, metavar="N", help="width the page shows a diagram at, in px (default 900)")
+    parser.add_argument("--out", default=DEFAULT_OUT, metavar="DIR", help=f"directory for the PNG files (default {DEFAULT_OUT})")
+    parser.add_argument("--json", action="store_true", help="print the rows as a JSON array and no table")
+    parser.add_argument("--hook", action="store_true", help="read a Claude Code PostToolUse event on stdin; check the SVG files of a d2 command")
+    parser.add_argument("--self-test", action="store_true", help="check one good and one bad diagram made on the spot")
+    args = parser.parse_args(argv)
+    if args.min_px <= 0 or args.width <= 0:
+        parser.error("--min-px and --width must be greater than 0")
+    if args.self_test:
+        return self_test()
+    if args.hook:
+        try:
+            context = hook_context(event, args.out, args.min_px, args.width)
+            if context:
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": context}},
+                                 ensure_ascii=False))
+        except Exception:
+            pass
+        return 0
+    if not args.paths:
+        parser.print_help(sys.stderr)
+        return 2
+    try:
+        rows = check(args.paths, args.out, args.min_px, args.width)
+    except OSError as e:
+        sys.stderr.write(f"diagram-check: cannot write to {args.out} ({e.strerror}); pass a writable directory with --out\n")
+        return 2
+    if not rows:
+        sys.stderr.write("diagram-check: nothing to check; name an SVG file or a directory that holds one\n")
+        return 2
+    print(json.dumps(rows, ensure_ascii=False, indent=1) if args.json else table(rows))
+    for row in rows:
+        if row["verdict"] == "ERROR":
+            sys.stderr.write(f"ERROR {row['file']}: {row['error']}\n")
+        elif row["verdict"] == "FAIL":
+            sys.stderr.write(f"FAIL {advice(row, args.min_px, args.width)}\n")
+    return exit_code(rows)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
