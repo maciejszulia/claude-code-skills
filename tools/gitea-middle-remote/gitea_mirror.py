@@ -70,14 +70,29 @@ def api(method, path, token, body=None):
         return e.code, None
 
 
+GITHUB_OWNERS = (OWNER, "allenstein-computing")  # Gitea and GitLab keep OWNER; GitHub may hold the repo in the org
+
+
+def gh_api(owner, name, field):
+    r = subprocess.run(["gh", "api", f"repos/{owner}/{name}", "--jq", field], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""  # a 404 prints its JSON error on stdout
+
+
+def github_field(name, field, call=gh_api):
+    """First non-empty value of the field over the GitHub owners, or ""."""
+    for owner in GITHUB_OWNERS:
+        value = call(owner, name, field)
+        if value:
+            return value
+    return ""
+
+
 def github_private(name):
-    r = subprocess.run(["gh", "api", f"repos/{OWNER}/{name}", "--jq", ".private"], capture_output=True, text=True)
-    return {"true": True, "false": False}.get(r.stdout.strip())
+    return {"true": True, "false": False}.get(github_field(name, ".private"))
 
 
 def github_default_branch(name):
-    r = subprocess.run(["gh", "api", f"repos/{OWNER}/{name}", "--jq", ".default_branch"], capture_output=True, text=True)
-    return r.stdout.strip() or None
+    return github_field(name, ".default_branch") or None
 
 
 def sync_default_branch(name, token, call=api, github=github_default_branch):
@@ -198,6 +213,12 @@ def selftest():
     calls.clear()
     same = lambda m, p, t, b=None: fake(m, p, t, b, have="main")
     assert sync_default_branch("demo", "t", same, lambda name: "main") == ("main", "main", False) and len(calls) == 1
+    # 2026-12-20: repos moved to the allenstein-computing org were reported as "GitHub visibility unknown"
+    seen = []
+    def gh(owner, name, field):
+        seen.append(owner)
+        return "true" if owner == "allenstein-computing" else ""
+    assert github_field("kredyter", ".private", gh) == "true" and seen == [OWNER, "allenstein-computing"]
     return "ok"
 
 
