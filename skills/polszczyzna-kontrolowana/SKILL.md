@@ -333,7 +333,7 @@ Decyzje i braki:
 - B1, B3, B4, B8, E3: wzorem jest [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/), Issue 9 (2025).
 - B5: [„Kilka uwag o poprawności użycia imiesłowów współczesnych”](https://polonica.ijppan.pl/index.php/polonica/article/view/782/356), „Polonica”.
 - B6: ZPE, [„Kurs logiki: lekcja 15. Wieloznaczność, chwiejność składniowa i myślenie figuralne”](https://zpe.gov.pl/a/przeczytaj/DbAw1OFW1) (amfibolia).
-- C1: [„Elementy logiki i teorii mnogości”](https://wydawnictwo.p.lodz.pl/images/spisy-tresci/3-30JdrzejewskaEKotlicka_wstp.pdf), Wydawnictwo Politechniki Łódzkiej; A. Kiklewicz, [„O pewnym typie użycia spójników rozłącznych w języku polskim”](https://www.press.uni.lodz.pl/index.php/wul/en/catalog/download/1334/7902/5032?inline=1).
+- C1: Zintegrowana Platforma Edukacyjna, [„Kurs logiki: lekcja 46. Rachunek zdań. Część 3: Alternatywa łączna i rozłączna”](https://zpe.gov.pl/pdf/P1ANclD4L); A. Kiklewicz, [„O pewnym typie użycia spójników rozłącznych w języku polskim”](https://www.press.uni.lodz.pl/index.php/wul/en/catalog/download/1334/7902/5032?inline=1).
 - C3: A. Mavin i in., [Easy Approach to Requirements Syntax (EARS)](https://alistairmavin.com/ears/), 2009.
 - C4: S. Przybyszewski, [„O użyciu operatorów kwantyfikacji ogólnej w zdaniach przeczących”](https://www.ceeol.com/search/article-detail?id=906854), „Język Polski” 2020, z. 3.
 - D1: [rozporządzenie w sprawie legalnych jednostek miar, Dz.U. 2020 poz. 1024](https://api.sejm.gov.pl/eli/acts/DU/2020/1024/text.html), § 15; Główny Urząd Miar, [zasady pisowni SI](https://www.gum.gov.pl/ftp/jpg/Redefinicja_SI/Ulotka_SI_-_druk_2023_10_26_ost.pdf).
@@ -342,4 +342,4 @@ Decyzje i braki:
 - D6: J. Klimeczko, [„Notacja wykładnicza i jej zastosowanie w praktyce”](https://zasobyip2.ore.edu.pl/pl/publications/download/13502), zasoby Ośrodka Rozwoju Edukacji (polski „bilion”); MathWorld, [„Billion”](https://mathworld.wolfram.com/Billion.html) (angielskie „billion”).
 - Słowo „kilkanaście”: D. Roszko, R. Roszko, [„Slavia Meridionalis” 2023](https://doaj.org/article/0e38245a8c444cdbad36fa24847dc128).
 - Ortografia: Ministerstwo Nauki i Szkolnictwa Wyższego, [nowe zasady pisowni](https://www.gov.pl/web/nauka/nowe-zasady-pisowni--prostsza-bardziej-spojna-ortografia).
-- Prosty język: [ISO 24495-1:2023](https://www.iplfederation.org/iso-standard/).
+- Prosty język: [ISO 24495-1:2023](https://www.iso.org/standard/78907.html).
