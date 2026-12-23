@@ -1,0 +1,31 @@
+# Life of one agent of the fleet, from the owner's order to the check of its evidence
+# Render: d2 --layout elk --pad 20 agent-lifecycle.d2 agent-lifecycle.svg
+direction: down
+vars: { d2-config: { layout-engine: elk } }
+classes: {
+  box: { style: { fill: "#ffffff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  start: { style: { fill: "#dcebff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  alert: { style: { fill: "#fff1e6"; stroke: "#c2410c"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  db: { shape: cylinder; style: { fill: "#e3e9f4"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; font-size: 18 } }
+  line: { style: { stroke: "#14284b"; border-radius: 0; font-size: 18; font-color: "#14284b" } }
+}
+
+order: "owner's order" { class: start }
+brief: "brief: 6 parts" { class: box }
+spawn: "spawn: model and\neffort set" { class: box }
+model: "check the model in\nagent-*.meta.json" { class: box }
+run: "running" { class: start }
+back: "hand-back: report\nwith evidence" { class: box }
+stop: "stopped\nby the lead" { class: alert }
+again: "resumed with a new task:\nSendMessage keeps the context" { class: box }
+check: "lead re-checks 1 piece\nof evidence per result" { class: start }
+order -> brief: { class: line }
+brief -> spawn: { class: line }
+spawn -> model: { class: line }
+model -> run: { class: line }
+run -> back: { class: line }
+run -> stop: { class: line }
+back -> again: { class: line }
+stop -> again: { class: line }
+again -> run: { class: line }
+back -> check: { class: line }

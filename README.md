@@ -448,6 +448,13 @@ It also renders the two diagrams used in tractatus-skills.
 python3 tools/render_diagrams.py
 ```
 
+The six diagrams of [`docs/architecture`](docs/architecture/README.md) and of
+[`docs/agent-fleet-zero-trust.md`](docs/agent-fleet-zero-trust.md) have [D2](https://d2lang.com) sources next to the SVG files. To rebuild one:
+
+```bash
+cd docs/diagrams && d2 --layout elk --pad 20 system-context.d2 system-context.svg
+```
+
 ## Documentation
 
 [Architecture documentation](docs/architecture/README.md)

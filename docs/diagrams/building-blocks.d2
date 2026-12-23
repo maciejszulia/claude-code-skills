@@ -1,0 +1,41 @@
+# Folders of the repository and the scripts in them
+# Render: d2 --layout elk --pad 20 building-blocks.d2 building-blocks.svg
+direction: right
+vars: { d2-config: { layout-engine: elk } }
+classes: {
+  box: { style: { fill: "#ffffff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  start: { style: { fill: "#dcebff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  alert: { style: { fill: "#fff1e6"; stroke: "#c2410c"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  db: { shape: cylinder; style: { fill: "#e3e9f4"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; font-size: 18 } }
+  line: { style: { stroke: "#14284b"; border-radius: 0; font-size: 18; font-color: "#14284b" } }
+}
+
+repo: "claude-code-skills" { class: start }
+skills: "skills/" { class: start }
+hooks: "hooks/" { class: start }
+tools: "tools/" { class: start }
+docs: "docs/" { class: start }
+sb: "sb-mem: SKILL.md, dziennik.py,\nsb-recall.py, sb-summarize.py" { class: box }
+handoff: "lead-handoff: SKILL.md,\nlimit-guard.py, lead-takeover.py" { class: box }
+drift: "drift-check: SKILL.md, open_sessions.py,\nsession_digest.py, grep_transcript.py" { class: box }
+readme: "github-readme: SKILL.md,\nreadme-guard.py" { class: box }
+text: "text only: reload, claude-team,\nomx-delivery, boldness-brains,\npolszczyzna-kontrolowana" { class: box }
+shared: "link-guard.py, boldness-nudge.py,\nagent-journal.py" { class: box }
+nightly: "second-brain-nightly/\nnightly.py, run" { class: box }
+pair: "pair-watch/pair.py" { class: box }
+gitea: "gitea-middle-remote/\ngitea_mirror.py" { class: box }
+render: "render_diagrams.py" { class: box }
+repo -> skills: { class: line }
+repo -> hooks: { class: line }
+repo -> tools: { class: line }
+repo -> docs: { class: line }
+skills -> sb: { class: line }
+skills -> handoff: { class: line }
+skills -> drift: { class: line }
+skills -> readme: { class: line }
+skills -> text: { class: line }
+hooks -> shared: { class: line }
+tools -> nightly: { class: line }
+tools -> pair: { class: line }
+tools -> gitea: { class: line }
+tools -> render: { class: line }

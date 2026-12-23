@@ -1,0 +1,14 @@
+# One hook event becomes one line of the hash-chained journal
+# Render: d2 --layout elk --pad 20 agent-journal-write.d2 agent-journal-write.svg
+classes: {
+  actor: { style: { fill: "#dcebff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 20 } }
+  line: { style: { stroke: "#14284b"; font-size: 16; font-color: "#14284b" } }
+}
+shape: sequence_diagram
+cc: "Claude Code session\nor subagent" { class: actor }
+j: "agent-journal.py\n(hook)" { class: actor }
+f: "YYYY-MM-DD.jsonl" { class: actor }
+cc -> j: "hook JSON: SubagentStart,\nPreToolUse, PostToolUse, ..." { class: line }
+j -> f: "read the hash of the\nnewest line (file lock)" { class: line }
+j -> f: "append 1 line: t, session, event,\nagent, tool, action, prev, h" { class: line }
+j -> cc: "exit 0 always: the journal\nnever blocks a tool call" { class: line }

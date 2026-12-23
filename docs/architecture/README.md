@@ -29,23 +29,9 @@ Quality goals:
 
 ## 3 Context and scope
 
-```mermaid
-%%{init: {"flowchart": {"curve": "stepAfter"}, "themeVariables": {"fontFamily": "Helvetica, Arial, sans-serif"}}}%%
-flowchart LR
-    Owner["Owner"] -->|"prompts, orders"| Lead["Claude Code lead session"]
-    Lead -->|"tasks, review requests"| Second["Claude Code second session"]
-    Second -->|"results with evidence"| Lead
-    Repo["claude-code-skills: skills, hooks, tools"] -->|"ln -s, cp into ~/.claude"| Lead
-    Repo -->|"ln -s, cp into ~/.claude"| Second
-    Lead -->|"journal lines, handoff pages"| SB["SilverBullet space (Markdown files)"]
-    SB -->|"session cards, file notes"| Lead
-    Lead -->|"claude -p (Haiku, Sonnet)"| CLI["claude CLI, tool-less model calls"]
-    Lead -->|"reads"| Registry["~/.claude/sessions/*.json, transcripts, rate_limits.json"]
-    Lead -->|"git push to 3 URLs"| Remotes["GitHub, GitLab, local Gitea"]
-    Lead -->|"alarm at 90 % of a usage limit"| Ntfy["ntfy-push (optional)"]
-    Lead -->|"new pair windows"| Tmux["tmux"]
-    Repo -->|"--selftest on push to main"| CI["GitHub Actions"]
-```
+![The repository is installed into two Claude Code sessions, which use SilverBullet, the claude CLI, session files, git remotes, tmux and ntfy](../diagrams/system-context.svg)
+
+Source: [`system-context.d2`](../diagrams/system-context.d2).
 
 Out of scope: the four hooks that the README lists as "not published yet", the `link-pane` plugin, and the MCP servers the owner runs.
 
@@ -60,27 +46,9 @@ Out of scope: the four hooks that the README lists as "not published yet", the `
 
 ## 5 Building block view
 
-```mermaid
-%%{init: {"flowchart": {"curve": "stepAfter"}, "themeVariables": {"fontFamily": "Helvetica, Arial, sans-serif"}}}%%
-flowchart TB
-    Repo["claude-code-skills"] --> Skills["skills/"]
-    Repo --> Hooks["hooks/"]
-    Repo --> Tools["tools/"]
-    Repo --> Docs["docs/"]
-    Skills --> SbMem["sb-mem: SKILL.md, dziennik.py, sb-recall.py, sb-summarize.py"]
-    Skills --> Handoff["lead-handoff: SKILL.md, limit-guard.py, lead-takeover.py"]
-    Skills --> Readme["github-readme: SKILL.md, readme-guard.py"]
-    Skills --> Drift["drift-check: SKILL.md, open_sessions.py, session_digest.py, grep_transcript.py"]
-    Skills --> TextOnly["Text-only skills: reload, claude-team, omx-delivery, boldness-brains, polszczyzna-kontrolowana"]
-    Hooks --> Shared["link-guard.py, boldness-nudge.py, agent-journal.py"]
-    Tools --> Pair["pair-watch/pair.py"]
-    Tools --> Gitea["gitea-middle-remote/gitea_mirror.py"]
-    Tools --> Nightly["second-brain-nightly/nightly.py, run"]
-    Tools --> Render["render_diagrams.py"]
-    Render -->|"writes SVG"| Docs
-    Nightly -->|"reuses the model call of"| Pair
-    Handoff -->|"asks for"| Drift
-```
+![Folders of the repository: skills, hooks, tools and docs, with the scripts in each](../diagrams/building-blocks.svg)
+
+Source: [`building-blocks.d2`](../diagrams/building-blocks.d2).
 
 | Building block | Path | Responsibility |
 |---|---|---|
@@ -97,39 +65,15 @@ flowchart TB
 | pair-watch | `tools/pair-watch/pair.py` | Subcommands `context`, `watch`, `consolidate`, `start`, `restart`, `hunch`. |
 | Gitea mirror | `tools/gitea-middle-remote/gitea_mirror.py` | `--dry-run`, `--apply`, `--compare` for the third push URL ([ADR 0004](adr/0004-gitea-as-third-push-url.md)). |
 | Nightly consolidation | `tools/second-brain-nightly/` | `nightly.py --dry-run` or `--apply`; the runit `run` file starts it at 03:00 and is not installed. |
-| Diagram renderer | `tools/render_diagrams.py` | Writes the SVG files of `docs/diagrams/`, also the two diagrams of the tractatus-skills repository. |
+| Diagram renderer | `tools/render_diagrams.py` | Writes the SVG files that the main README shows, also the two diagrams of the tractatus-skills repository. The diagrams of this page have D2 sources in `docs/diagrams/`. |
 
 ## 6 Runtime view
 
 ### One session with the installed hooks
 
-```mermaid
-%%{init: {"sequence": {"rightAngles": true}, "themeVariables": {"fontFamily": "Helvetica, Arial, sans-serif"}}}%%
-sequenceDiagram
-    participant Owner
-    participant CC as Claude Code session
-    participant Hooks as Hooks
-    participant SB as SilverBullet space
-    participant Haiku as claude -p (Haiku)
-    CC->>Hooks: SessionStart
-    Hooks->>SB: sb-recall.py reads journal pages of the last 3 days
-    Hooks-->>CC: Session cards, newest handoff, pending-handoff reminder
-    Owner->>CC: Prompt
-    CC->>Hooks: UserPromptSubmit
-    Hooks->>SB: dziennik.py appends a prompt line
-    Hooks-->>CC: limit-guard.py question at 90 % of a usage limit
-    CC->>Hooks: PreToolUse Read
-    Hooks-->>CC: Up to 5 earlier lines about the file
-    CC->>Hooks: PostToolUse (Agent, Skill, Write, Edit, git commit or push)
-    Hooks->>SB: dziennik.py appends a line
-    Hooks-->>CC: readme-guard.py request after a large commit
-    CC->>Hooks: Stop
-    Hooks-->>CC: link-guard.py blocks once when a save claim has no link
-    Hooks->>SB: dziennik.py appends the final answer
-    CC->>Hooks: SessionEnd
-    Hooks->>Haiku: sb-summarize.py, detached, when at least 3 new lines
-    Haiku-->>SB: One summary line
-```
+![Sequence of one session: start, prompt, file read, tool use, stop and end, with the hook that runs at each step](../diagrams/session-with-hooks.svg)
+
+Source: [`session-with-hooks.d2`](../diagrams/session-with-hooks.d2).
 
 ### Pair restart at low context
 

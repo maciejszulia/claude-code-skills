@@ -1,0 +1,32 @@
+# Claude Code sessions, the files of this repository and the systems around them
+# Render: d2 --layout elk --pad 20 system-context.d2 system-context.svg
+direction: right
+vars: { d2-config: { layout-engine: elk } }
+classes: {
+  box: { style: { fill: "#ffffff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  start: { style: { fill: "#dcebff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  alert: { style: { fill: "#fff1e6"; stroke: "#c2410c"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  db: { shape: cylinder; style: { fill: "#e3e9f4"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; font-size: 18 } }
+  line: { style: { stroke: "#14284b"; border-radius: 0; font-size: 16; font-color: "#14284b" } }
+}
+
+owner: "Owner" { class: start }
+repo: "claude-code-skills:\nskills, hooks, tools" { class: start }
+lead: "Claude Code\nlead session" { class: box }
+second: "Claude Code\nsecond session" { class: box }
+ci: "GitHub Actions" { class: box }
+sb: "SilverBullet space\n(Markdown files)" { class: db }
+cli: "claude CLI: Haiku,\nSonnet, no tools" { class: box }
+files: "session registry,\ntranscripts,\nrate_limits.json" { class: db }
+remotes: "GitHub, GitLab,\nlocal Gitea" { class: box }
+rest: "tmux: pair windows\nntfy-push: alarm at\n90 % of a limit" { class: box }
+owner -> lead: "orders" { class: line }
+repo -> lead: "installed\nin ~/.claude" { class: line }
+repo -> second: "installed\nin ~/.claude" { class: line }
+repo -> ci: "--selftest" { class: line }
+lead <-> second: "tasks,\nresults" { class: line }
+lead <-> sb: "journal,\nhandoffs" { class: line }
+lead -> cli: "claude -p" { class: line }
+lead -> files: "reads" { class: line }
+lead -> remotes: "git push" { class: line }
+lead -> rest: "starts" { class: line }

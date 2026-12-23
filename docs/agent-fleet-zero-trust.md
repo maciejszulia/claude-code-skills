@@ -1,7 +1,7 @@
 # Agent fleet: lifecycle, event journal and zero trust
 
 Notes from 1 evening (2026-11-23) of running a small agent fleet against
-[ItsNotRexed/Leonida](https://github.com/ItsNotRexed/Leonida), a repository with 4,188 open pull requests, and the
+ItsNotRexed/Leonida, a repository with 4,188 open pull requests, and the
 controls around the fleet: what runs today, what it does better than the default, what it misses, and which parts of
 a zero-trust stack would pay off at this scale. Every number names its measurement.
 
@@ -23,20 +23,9 @@ and true, F = checked and false, ? = not checked, with the reason.
 
 ## 2. Agent lifecycle, measured
 
-```mermaid
-%%{init: {"flowchart": {"curve": "step"}}}%%
-flowchart LR
-  O["owner's order"] --> B["brief: 6 parts"]
-  B --> S["spawn: model and effort set"]
-  S --> V["check model in agent-*.meta.json"]
-  V --> R["running"]
-  R --> H["hand-back: report with evidence"]
-  R --> X["stopped by the lead"]
-  X --> M["resumed with a new task: SendMessage keeps the context"]
-  H --> M
-  M --> R
-  H --> D["lead re-checks 1 piece of evidence per result"]
-```
+![Life of one agent: order, brief, spawn, model check, running, then a hand-back or a stop, a new task, and the lead's check of the evidence](diagrams/agent-lifecycle.svg)
+
+Source: [`agent-lifecycle.d2`](diagrams/agent-lifecycle.d2).
 
 The fleet of 2026-11-23 (times CET, from the lead's lifecycle log):
 
@@ -56,17 +45,9 @@ costs less than the worker's first 5 minutes.
 [`hooks/agent-journal.py`](../hooks/agent-journal.py) is a reference implementation. It is not installed in the
 owner's settings; installing it is the owner's decision.
 
-```mermaid
-sequenceDiagram
-  participant CC as Claude Code session or subagent
-  participant J as agent-journal.py (hook)
-  participant F as YYYY-MM-DD.jsonl
-  CC->>J: hook JSON (SubagentStart, PreToolUse, PostToolUse, SubagentStop, ...)
-  J->>F: read the hash of the newest line (file lock)
-  J->>F: append 1 line: t, session, event, agent, tool, action, prev, h
-  Note over J,F: h = SHA-256 of the line with prev; an edited line breaks every later prev
-  CC-->>J: exit 0 always: the journal never blocks a tool call
-```
+![Sequence: a hook event goes to agent-journal.py, which reads the newest hash, appends one line and always exits 0](diagrams/agent-journal-write.svg)
+
+Source: [`agent-journal-write.d2`](diagrams/agent-journal-write.d2).
 
 | Field | Content | Privacy rule |
 | --- | --- | --- |
@@ -120,17 +101,9 @@ What the lead proposes, because each step changes how the owner or the agents wo
 | Signed commits (SSH signing) and a ruleset that requires them | Every commit on `main` names its key | Each machine and agent needs the signing key |
 | GitHub Pro, or the private repositories on GitLab with protected branches | Row 6 becomes checkable | Money, or a second place to manage |
 
-```mermaid
-%%{init: {"flowchart": {"curve": "step"}}}%%
-flowchart TD
-  OW["owner"] --> LD["lead session: owner's token"]
-  LD --> SA["subagents: same token today, read-only token proposed"]
-  LD --> GH["GitHub: rulesets, push protection"]
-  SA --> SB["pullrequest-sandbox container: no network, no host files"]
-  SA --> HK["PreToolUse hooks and classifier: policy before each call"]
-  HK --> JN["agent-journal: hash chain, proposed"]
-  SB --> UC["untrusted code from 799 authors"]
-```
+![The owner's token is in the lead session; subagents share it today; the sandbox container and the hooks limit what they reach](diagrams/trust-boundaries.svg)
+
+Source: [`trust-boundaries.d2`](diagrams/trust-boundaries.d2).
 
 ## 5. The zero-trust stack for agent networks, at this scale
 

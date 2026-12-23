@@ -1,0 +1,30 @@
+# One session with the installed hooks, from its start to its end
+# Render: d2 --layout elk --pad 20 session-with-hooks.d2 session-with-hooks.svg
+classes: {
+  actor: { style: { fill: "#dcebff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 20 } }
+  line: { style: { stroke: "#14284b"; font-size: 16; font-color: "#14284b" } }
+}
+shape: sequence_diagram
+o: "Owner" { class: actor }
+cc: "Claude Code\nsession" { class: actor }
+h: "Hooks" { class: actor }
+sb: "SilverBullet\nspace" { class: actor }
+k: "claude -p\n(Haiku)" { class: actor }
+cc -> h: "SessionStart" { class: line }
+h -> sb: "sb-recall.py reads\nthe last 3 days" { class: line }
+h -> cc: "session cards, handoff,\nreminder" { class: line }
+o -> cc: "prompt" { class: line }
+cc -> h: "UserPromptSubmit" { class: line }
+h -> sb: "dziennik.py appends\na prompt line" { class: line }
+h -> cc: "limit-guard.py asks at\n90 % of a usage limit" { class: line }
+cc -> h: "PreToolUse: Read" { class: line }
+h -> cc: "up to 5 earlier lines\nabout the file" { class: line }
+cc -> h: "PostToolUse: Agent, Skill,\nWrite, Edit, git" { class: line }
+h -> sb: "dziennik.py\nappends a line" { class: line }
+h -> cc: "readme-guard.py asks\nafter a large commit" { class: line }
+cc -> h: "Stop" { class: line }
+h -> cc: "link-guard.py blocks once\nwhen a link is missing" { class: line }
+h -> sb: "dziennik.py appends\nthe final answer" { class: line }
+cc -> h: "SessionEnd" { class: line }
+h -> k: "sb-summarize.py,\nat least 3 new lines" { class: line }
+k -> sb: "1 summary line" { class: line }

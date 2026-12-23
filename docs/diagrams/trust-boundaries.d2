@@ -1,0 +1,27 @@
+# Who holds which access: the owner's token, the subagents, the sandbox and the hooks
+# Render: d2 --layout elk --pad 20 trust-boundaries.d2 trust-boundaries.svg
+direction: down
+vars: { d2-config: { layout-engine: elk } }
+classes: {
+  box: { style: { fill: "#ffffff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  start: { style: { fill: "#dcebff"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  alert: { style: { fill: "#fff1e6"; stroke: "#c2410c"; stroke-width: 2; font-color: "#14284b"; border-radius: 0; font-size: 18 } }
+  db: { shape: cylinder; style: { fill: "#e3e9f4"; stroke: "#14284b"; stroke-width: 2; font-color: "#14284b"; font-size: 18 } }
+  line: { style: { stroke: "#14284b"; border-radius: 0; font-size: 18; font-color: "#14284b" } }
+}
+
+owner: "owner" { class: start }
+lead: "lead session:\nowner's token" { class: box }
+sub: "subagents: same token today,\nread-only token proposed" { class: alert }
+gh: "GitHub: rulesets,\npush protection" { class: box }
+box: "pullrequest-sandbox container:\nno network, no host files" { class: box }
+hooks: "PreToolUse hooks and classifier:\npolicy before each call" { class: box }
+code: "untrusted code\nfrom 799 authors" { class: alert }
+journal: "agent-journal:\nhash chain, proposed" { class: db }
+owner -> lead: { class: line }
+lead -> sub: { class: line }
+lead -> gh: { class: line }
+sub -> box: { class: line }
+sub -> hooks: { class: line }
+box -> code: { class: line }
+hooks -> journal: { class: line }
