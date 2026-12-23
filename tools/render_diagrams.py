@@ -12,9 +12,9 @@ import os
 import sys
 from xml.sax.saxutils import escape
 
-W, MARGIN, COL_GAP, ROW_GAP = 960, 16, 24, 30
+W, MARGIN, COL_GAP, ROW_GAP = 960, 8, 24, 30
 FONT = "'JetBrains Mono', ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace"
-SIZE, LINE_H, PAD = 12.5, 17, 8
+SIZE, LINE_H, PAD = 13, 17, 6
 CHAR_W = SIZE * 0.6  # advance width of a monospace glyph
 TITLE_SIZE, TITLE_LINE_H = 15, 21
 INK, RED, GREY = "#111111", "#c8102e", "#f2f2f2"
