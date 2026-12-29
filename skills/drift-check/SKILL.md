@@ -11,9 +11,21 @@ Source: tip from an Anthropic engineer (Claude Code newsletter, 2026-09-19). The
 2. **Read what actually exists.** The real diff, not your memory of it: `git diff <base>...HEAD` for a branch (base = the branch it will merge into), `git diff` plus `git diff --staged` for uncommitted work. Read the changed code paths end to end.
 3. **Narrate.** In Polish, no jargon (IT terms stay in English), one short paragraph or numbered step per stage, **in the order things happen at run time** (request → validation → write → notification…), not in file order. Each step names the file:line it lives in.
 4. **Bold the drift inline.** Wrap in `**…**` every sentence where the change does something the intent did not ask for, skips something it asked for, or does it differently (other scope, other default, other data touched). Do not bold matches.
-5. **Zamknij raport tabelą odchyleń i przeprowadź Q&A** według sekcji „Tabela odchyleń i Q&A”.
+5. **Zacznij raport od 2 list** według sekcji „Dwie listy na początku raportu”.
+6. **Zamknij raport tabelą odchyleń i przeprowadź Q&A** według sekcji „Tabela odchyleń i Q&A”.
 
 Rules: Polish wording (owner, 2026-11-24): write „odchylenie” / „odchylenia”, never „dryf”. Report only what you checked in the diff; mark anything inferred as unverified. The owner will paste your answer back as a quote and reply to the parts that stand out, so keep every step addressable (numbered). In a pair the other hemisphere reviews the report before the owner sees it (step 7 of the open-sessions mode).
+
+## Dwie listy na początku raportu
+
+Owner 2026-12-29, 05:18, dosłownie: „DriftCheck to jest to, o co prosiłem i co zrobiłeś, oraz to, co prosiłem i czego nie zrobiłeś.” Sekcja obowiązuje w każdym trybie skillu. Każdy raport MUSI zaczynać się od 2 list:
+
+1. **Prosiłeś i zrobiłem.** 1 punkt opisuje 1 prośbę ownera i podaje dowód: link, commit, plik albo zrzut.
+2. **Prosiłeś i nie zrobiłem.** 1 punkt opisuje 1 prośbę ownera, powód i ruch, który zamyka sprawę. Prośba wykonana częściowo stoi na tej liście, z nazwą brakującej części.
+
+Zbierz prośby z każdej wiadomości ownera w sprawdzanej sesji, także z głosówek, a nie tylko z najnowszej wiadomości. Prośbę, której stanu agent nie sprawdził, zapisz na drugiej liście z dopiskiem „niesprawdzone”.
+
+Na Telegramie raport jest zwykłym tekstem: 2 listy, potem numerowane odchylenia z rekomendacją, bez tabeli i bez ścieżek do plików. Zamiast `AskUserQuestion` agent pisze, które numery wykona po 1 słowie „tak”. Ruch klasy C ma osobne słowo zgody.
 
 ## Tabela odchyleń i Q&A
 
