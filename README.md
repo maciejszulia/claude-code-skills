@@ -460,3 +460,5 @@ cd docs/diagrams && d2 --layout elk --pad 20 system-context.d2 system-context.sv
 [Architecture documentation](docs/architecture/README.md)
 
 [AGENTS.md](docs/AGENTS.md): the engineering, budget and language rules that every agent session of mine reads (in English and Polish).
+
+Support the project (voluntary): [wallet addresses](https://maciejszulia.github.io/wallets/).
